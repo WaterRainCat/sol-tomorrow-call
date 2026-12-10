@@ -10,6 +10,7 @@ Python 3.13 standard library only, no network access.
 """
 
 import os
+import re
 import sys
 
 LINE = (
@@ -19,10 +20,23 @@ LINE = (
 )
 
 MAX_CHARS = 160
+TARGET_DAY = "Dec 11"
+# A price call needs a dollar level: "$" followed by digits ("$56",
+# "$58.63"). A bare "$" with no number is not a call.
+PRICE_LEVEL_RE = re.compile(r"\$\d+(?:\.\d+)?")
 
 
 def validate(line: str) -> None:
-    """Check the entry line against the competition rules."""
+    """Check the entry line against the competition rules.
+
+    Format gates: non-blank, single line, 1-160 characters. Price-call
+    gates: the line must name a dollar price level ("$" followed by
+    digits), name the target day ("Dec 11"), and be a single sentence --
+    one terminal period, no sentence break (". ") inside, no other
+    sentence terminator. The decimal point in a level like "$58.63"
+    is not a sentence break, so the single-sentence check looks for
+    ". " and other terminators rather than counting periods.
+    """
     if not line or not line.strip():
         raise ValueError("entry line must not be blank")
     if "\n" in line or "\r" in line:
@@ -31,6 +45,17 @@ def validate(line: str) -> None:
         raise ValueError(
             f"entry is {len(line)} characters, over the {MAX_CHARS} limit"
         )
+    if not PRICE_LEVEL_RE.search(line):
+        raise ValueError(
+            "entry must name a dollar price level ($ followed by digits)"
+        )
+    if TARGET_DAY not in line:
+        raise ValueError(f"entry must name the target day ({TARGET_DAY})")
+    if not line.endswith(".") or line.endswith(".."):
+        raise ValueError("entry must end with a single terminal period")
+    body = line[:-1]  # strip the terminal period
+    if ". " in body or "!" in line or "?" in line:
+        raise ValueError("entry must be a single sentence")
 
 
 def main() -> int:
